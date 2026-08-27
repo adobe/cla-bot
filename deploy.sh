@@ -54,25 +54,36 @@ then
 fi
 rm dist/*.bak
 
-# get the config file and repackage to redeploy.
-# On a first-time deploy the action doesn't exist yet, so `wsk action get --save`
-# writes no zip; in that case fall back to the local ${ACTION}/config.json, or an
-# empty config for actions that don't read any config (e.g. receiver). config.json
-# is gitignored, so it is absent in CI checkouts -- the empty fallback keeps a
-# first-time deploy working there.
+# keep an existing action's config; only a brand new action gets a fresh one
 rm -f "${ACTION_NAME}.zip"
-$WSK action get "${ACTION_NAME}" --save --apihost adobeioruntime.net --auth "${ADOBE_RUNTIME_AUTH}" || true
+get_out=$($WSK action get "${ACTION_NAME}" --save --apihost adobeioruntime.net --auth "${ADOBE_RUNTIME_AUTH}" 2>&1) || true
 if [ -e "${ACTION_NAME}.zip" ]
 then
     mkdir previous
     unzip "${ACTION_NAME}.zip" -q -d previous
-    cp previous/config.json dist/.
+    if [ -e previous/config.json ]
+    then
+        cp previous/config.json dist/.
+    else
+        # don't clobber an existing action with an empty config
+        echo "ERROR: ${ACTION_NAME} exists but has no config.json, bailing"
+        exit 3
+    fi
     rm -rf "${ACTION_NAME}.zip" previous/
-elif [ -e "${ACTION}/config.json" ]
+elif echo "$get_out" | grep -q "does not exist"
 then
-    cp "${ACTION}/config.json" dist/.
+    # new action: use a local config if there is one, otherwise an empty one
+    if [ -e "${ACTION}/config.json" ]
+    then
+        cp "${ACTION}/config.json" dist/.
+    else
+        echo '{}' > dist/config.json
+    fi
 else
-    echo '{}' > dist/config.json
+    # some other failure (auth/network); don't guess that it's new
+    echo "ERROR: couldn't tell if ${ACTION_NAME} exists, bailing"
+    echo "$get_out"
+    exit 4
 fi
 
 pushd dist
