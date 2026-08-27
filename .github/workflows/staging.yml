@@ -22,6 +22,11 @@ jobs:
       - shell: bash
         env:
           ADOBE_RUNTIME_AUTH: ${{ secrets.ADOBE_RUNTIME_AUTH }}
+          SIGN_REFRESH_TOKEN: ${{ secrets.SIGN_REFRESH_TOKEN }}
+          SIGN_CLIENT_ID: ${{ secrets.SIGN_CLIENT_ID }}
+          SIGN_CLIENT_SECRET: ${{ secrets.SIGN_CLIENT_SECRET }}
+          APP_ID_GITHUB: ${{ secrets.APP_ID_GITHUB }}
+          APP_KEY_GITHUB: ${{ secrets.APP_KEY_GITHUB }}
         run: |
           bash deploy.sh lookup && bash deploy.sh setgithubcheck && bash deploy.sh checker && bash deploy.sh signwebhook && bash deploy.sh receiver
       # - run: npm run test:integration, add this back later

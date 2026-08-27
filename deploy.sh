@@ -54,36 +54,34 @@ then
 fi
 rm dist/*.bak
 
-# keep an existing action's config; only a brand new action gets a fresh one
-rm -f "${ACTION_NAME}.zip"
-get_out=$($WSK action get "${ACTION_NAME}" --save --apihost adobeioruntime.net --auth "${ADOBE_RUNTIME_AUTH}" 2>&1) || true
-if [ -e "${ACTION_NAME}.zip" ]
+# build config.json from env vars; the receiver reads no config so it gets an empty one
+if [ "${ACTION}" = "receiver" ]
 then
-    mkdir previous
-    unzip "${ACTION_NAME}.zip" -q -d previous
-    if [ -e previous/config.json ]
+    echo '{}' > dist/config.json
+else
+    # bail if anything is missing so we don't deploy a half-empty config
+    missing=""
+    for v in SIGN_REFRESH_TOKEN SIGN_CLIENT_ID SIGN_CLIENT_SECRET APP_KEY_GITHUB APP_ID_GITHUB
+    do
+        eval "val=\$${v}"
+        if [ -z "${val}" ]
+        then
+            missing="${missing} ${v}"
+        fi
+    done
+    if [ -n "${missing}" ]
     then
-        cp previous/config.json dist/.
-    else
-        # don't clobber an existing action with an empty config
-        echo "ERROR: ${ACTION_NAME} exists but has no config.json, bailing"
+        echo "Missing required env vars for ${ACTION_NAME} config:${missing}"
         exit 3
     fi
-    rm -rf "${ACTION_NAME}.zip" previous/
-elif echo "$get_out" | grep -q "does not exist"
-then
-    # new action: use a local config if there is one, otherwise an empty one
-    if [ -e "${ACTION}/config.json" ]
-    then
-        cp "${ACTION}/config.json" dist/.
-    else
-        echo '{}' > dist/config.json
-    fi
-else
-    # some other failure (auth/network); don't guess that it's new
-    echo "ERROR: couldn't tell if ${ACTION_NAME} exists, bailing"
-    echo "$get_out"
-    exit 4
+    jq -n \
+      --arg signRefreshToken "${SIGN_REFRESH_TOKEN}" \
+      --arg signClientID     "${SIGN_CLIENT_ID}" \
+      --arg signClientSecret "${SIGN_CLIENT_SECRET}" \
+      --arg githubKey        "${APP_KEY_GITHUB}" \
+      --arg githubAppId      "${APP_ID_GITHUB}" \
+      '{signRefreshToken:$signRefreshToken, signClientID:$signClientID, signClientSecret:$signClientSecret, githubKey:$githubKey, githubAppId:$githubAppId}' \
+      > dist/config.json
 fi
 
 pushd dist
