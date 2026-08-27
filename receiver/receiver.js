@@ -59,7 +59,7 @@ async function main (params) {
   try {
     await ow.actions.invoke({
       name: utils.CHECKER, // 'cla-checker' (or 'cla-checker-stage' in staging)
-      blocking: false,     // fire-and-forget: returns an activation id, not the result
+      blocking: false, // fire-and-forget: returns an activation id, not the result
       result: false,
       params: payload
     });
