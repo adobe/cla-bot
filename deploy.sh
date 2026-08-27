@@ -56,7 +56,10 @@ rm dist/*.bak
 
 # get the config file and repackage to redeploy.
 # On a first-time deploy the action doesn't exist yet, so `wsk action get --save`
-# writes no zip; in that case fall back to the local ${ACTION}/config.json.
+# writes no zip; in that case fall back to the local ${ACTION}/config.json, or an
+# empty config for actions that don't read any config (e.g. receiver). config.json
+# is gitignored, so it is absent in CI checkouts -- the empty fallback keeps a
+# first-time deploy working there.
 rm -f "${ACTION_NAME}.zip"
 $WSK action get "${ACTION_NAME}" --save --apihost adobeioruntime.net --auth "${ADOBE_RUNTIME_AUTH}" || true
 if [ -e "${ACTION_NAME}.zip" ]
@@ -65,8 +68,11 @@ then
     unzip "${ACTION_NAME}.zip" -q -d previous
     cp previous/config.json dist/.
     rm -rf "${ACTION_NAME}.zip" previous/
-else
+elif [ -e "${ACTION}/config.json" ]
+then
     cp "${ACTION}/config.json" dist/.
+else
+    echo '{}' > dist/config.json
 fi
 
 pushd dist
