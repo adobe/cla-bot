@@ -55,32 +55,18 @@ fi
 rm dist/*.bak
 
 # get the config file and repackage to redeploy.
-# `wsk action get --save` writes ${ACTION_NAME}.zip only when the action already
-# exists, so the zip's presence is our existence check (one call, not two).
-# Existing action -> recover its deployed config.json (secrets live only in the
-# deployed action, never in the repo). New action (first-time deploy) -> no zip
-# is written, so fall back to a local ${ACTION}/config.json, or an empty config
-# for actions that don't read any config (e.g. receiver).
-# `wsk action update` below upserts, so no separate `create` step is needed.
+# On a first-time deploy the action doesn't exist yet, so `wsk action get --save`
+# writes no zip; in that case fall back to the local ${ACTION}/config.json.
 rm -f "${ACTION_NAME}.zip"
 $WSK action get "${ACTION_NAME}" --save --apihost adobeioruntime.net --auth "${ADOBE_RUNTIME_AUTH}" || true
 if [ -e "${ACTION_NAME}.zip" ]
 then
-    echo "Recovered deployed config.json for ${ACTION_NAME}."
     mkdir previous
     unzip "${ACTION_NAME}.zip" -q -d previous
     cp previous/config.json dist/.
     rm -rf "${ACTION_NAME}.zip" previous/
 else
-    echo "Action ${ACTION_NAME} does not exist yet; first-time deploy."
-    if [ -e "${ACTION}/config.json" ]
-    then
-        echo "Seeding config.json from ${ACTION}/config.json"
-        cp "${ACTION}/config.json" dist/.
-    else
-        echo "No ${ACTION}/config.json found; seeding empty config.json (fine for actions that don't read config)."
-        echo '{}' > dist/config.json
-    fi
+    cp "${ACTION}/config.json" dist/.
 fi
 
 pushd dist
