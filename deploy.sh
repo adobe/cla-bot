@@ -8,9 +8,9 @@ then
     echo "Missing action name as first parameter to script, exiting"
     exit 1
 fi
-if ! [[ "$ACTION" =~ ^(checker|lookup|setgithubcheck|signwebhook)$ ]]
+if ! [[ "$ACTION" =~ ^(checker|lookup|setgithubcheck|signwebhook|receiver)$ ]]
 then
-    echo "Action name must be one of 'checker', 'lookup', 'setgithubcheck' or 'signwebhook', exiting"
+    echo "Action name must be one of 'checker', 'lookup', 'setgithubcheck', 'signwebhook' or 'receiver', exiting"
     exit 2
 fi
 ENV="$2"
@@ -54,12 +54,35 @@ then
 fi
 rm dist/*.bak
 
-# get the config file and repackage to redeploy
-$WSK action get "${ACTION_NAME}" --save --apihost adobeioruntime.net --auth "${ADOBE_RUNTIME_AUTH}"
-mkdir previous
-unzip "${ACTION_NAME}.zip" -q -d previous
-cp previous/config.json dist/.
-rm -rf "${ACTION_NAME}.zip" previous/
+# build config.json from env vars; the receiver reads no config so it gets an empty one
+if [ "${ACTION}" = "receiver" ]
+then
+    echo '{}' > dist/config.json
+else
+    # bail if anything is missing so we don't deploy a half-empty config
+    missing=""
+    for v in SIGN_REFRESH_TOKEN SIGN_CLIENT_ID SIGN_CLIENT_SECRET APP_KEY_GITHUB APP_ID_GITHUB
+    do
+        eval "val=\$${v}"
+        if [ -z "${val}" ]
+        then
+            missing="${missing} ${v}"
+        fi
+    done
+    if [ -n "${missing}" ]
+    then
+        echo "Missing required env vars for ${ACTION_NAME} config:${missing}"
+        exit 3
+    fi
+    jq -n \
+      --arg signRefreshToken "${SIGN_REFRESH_TOKEN}" \
+      --arg signClientID     "${SIGN_CLIENT_ID}" \
+      --arg signClientSecret "${SIGN_CLIENT_SECRET}" \
+      --arg githubKey        "${APP_KEY_GITHUB}" \
+      --arg githubAppId      "${APP_ID_GITHUB}" \
+      '{signRefreshToken:$signRefreshToken, signClientID:$signClientID, signClientSecret:$signClientSecret, githubKey:$githubKey, githubAppId:$githubAppId}' \
+      > dist/config.json
+fi
 
 pushd dist
 echo "dist/ content listing:"
