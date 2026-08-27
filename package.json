@@ -5,7 +5,7 @@
   "main": "checker/checker.js",
   "scripts": {
     "test": "npm run lint && npm run test:unit",
-    "lint": "eslint checker lookup setgithubcheck signwebhook test",
+    "lint": "eslint checker lookup setgithubcheck signwebhook receiver test",
     "test:unit": "NODE_ENV=test jest --config=test/unit/jest.config.js",
     "test:integration": "NODE_ENV=test jest --config=test/integration/jest.config.js",
     "test:coverage": "nyc npm run test:unit",

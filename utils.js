@@ -12,6 +12,7 @@ governing permissions and limitations under the License.
 
 module.exports = {
   CHECKER: 'cla-checker',
+  RECEIVER: 'cla-receiver',
   LOOKUP: 'cla-lookup',
   SETGITHUBCHECK: 'cla-setgithubcheck',
   SIGNWEBHOOK: 'cla-signwebhook',
